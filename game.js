@@ -9,6 +9,7 @@ const handTypeNames = {
   'Straight Flush': '同花顺', 'Royal Flush': '皇家同花顺'
 };
 function currentHandType(cards, board) {
+  if (cards.length < 2) return '已淘汰';
   if (board.length < 3) return cards[0][0] === cards[1][0] ? '起手对子' : '起手高牌';
   const hand = Hand.solve([...cards, ...board]);
   return handTypeNames[hand.name] || hand.name;
@@ -49,8 +50,8 @@ function cardElement(card, kind = '') {
   return node;
 }
 function render() {
-  const { stacks, button, smallBlind, bigBlind, hand, board, holes, street, bets, committed, folded,
-    turn, minimum, finished, revealed, message, history } = engine.getState();
+  const { stacks, button, smallBlind, bigBlind, matchResult, hand, board, holes, street, bets, committed, folded,
+    turn, minimum, finished, revealed, message } = engine.getState();
   if (hand !== lastHand) { lastBoardCount = 0; lastFinished = false; }
   if (board.length > lastBoardCount) playSfx('reveal');
   if (finished && !lastFinished) playSfx('win');
@@ -78,6 +79,7 @@ function render() {
   el('opponents').replaceChildren(...seats.slice(1).map(seat => {
     const area = document.createElement('div');
     area.className = 'opponent' + (folded[seat] ? ' folded' : '') + (!finished && turn === seat ? ' active' : '');
+    if (!holes[seat].length || (finished && stacks[seat] === 0)) area.classList.add('eliminated');
     const title = document.createElement('b');
     title.textContent = names[seat] + (button === seat ? ' · D' : '');
     if (blindLabel(seat)) title.append(blindBadge(seat));
@@ -85,7 +87,8 @@ function render() {
     cards.className = 'cards';
     cards.append(...holes[seat].map(card => cardElement(revealed && !folded[seat] ? card : null, revealed && !folded[seat] ? '' : 'back')));
     const info = document.createElement('small');
-    info.textContent = folded[seat] ? '已弃牌' : '筹码 ' + stacks[seat] + (stacks[seat] === 0 ? ' · 全下' : '');
+    info.textContent = !holes[seat].length || (finished && stacks[seat] === 0) ? '已淘汰' :
+      folded[seat] ? '已弃牌' : '筹码 ' + stacks[seat] + (stacks[seat] === 0 ? ' · 全下' : '');
     area.append(title, cards, info);
     return area;
   }));
@@ -100,7 +103,7 @@ function render() {
   el('status').textContent = finished ? message : busy ? '牌友行动中…' : (call ? '轮到你，需补 ' + call : '轮到你行动');
   for (const id of ['fold', 'call', 'raise']) el(id).hidden = finished;
   el('next').hidden = !finished;
-  el('next').textContent = stacks[0] === 0 ? '重新开局' : '下一手';
+  el('next').textContent = matchResult ? '重新开局' : '下一手';
   el('call').textContent = call ? '跟注 ' + call : '过牌';
   const max = bets[0] + stacks[0];
   const min = Math.min(currentBet() + minimum, max);
@@ -171,7 +174,14 @@ for (const preset of document.querySelectorAll('[data-preset]')) {
     playSfx('check');
   };
 }
-el('next').onclick = () => { if (!busy) { playSfx('shuffle'); engine.startHand(); advance(); } };
+el('next').onclick = () => {
+  if (!busy) {
+    playSfx('shuffle');
+    if (engine.getState().matchResult) engine.reset();
+    else engine.startHand();
+    advance();
+  }
+};
 el('reset').onclick = () => {
   if (!busy) { playSfx('shuffle'); el('actionEffects').replaceChildren(); engine.reset(); advance(); }
 };

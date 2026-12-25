@@ -29,12 +29,15 @@ const seats = [0, 1, 2, 3];
 function createEngine() {
 let stacks, button, hand, deck, board, holes, street, bets, committed;
 let folded, pending, acted, turn, minimum, finished, revealed, message, history;
+let smallBlind, bigBlind, matchResult;
 function log(text) { history.push(text); }
 function reset() {
   randomizeTableNames();
   stacks = [100, 100, 100, 100];
   button = 3;
   hand = 0;
+  matchResult = null;
+  bigBlind = null;
   startHand();
 }
 function nextSeat(seat, predicate) {
@@ -45,6 +48,7 @@ function nextSeat(seat, predicate) {
   return null;
 }
 function canAct(seat) { return !folded[seat] && stacks[seat] > 0; }
+function fundedSeats() { return seats.filter(seat => stacks[seat] > 0); }
 function liveSeats() { return seats.filter(seat => !folded[seat]); }
 function pay(seat, amount) {
   const paid = Math.min(amount, stacks[seat]);
@@ -53,45 +57,56 @@ function pay(seat, amount) {
   committed[seat] += paid;
 }
 function startHand() {
-  if (stacks[0] === 0) { reset(); return; }
-  for (const seat of seats.slice(1)) {
-    if (!stacks[seat]) stacks[seat] = 100;
+  if (matchResult) return;
+  const funded = fundedSeats();
+  if (funded.length < 2) return;
+  if (funded.length === 2) {
+    bigBlind = bigBlind === null ? funded[1] : nextSeat(bigBlind, seat => stacks[seat] > 0);
+    smallBlind = funded.find(seat => seat !== bigBlind);
+    button = smallBlind;
+  } else {
+    button = nextSeat(button, seat => stacks[seat] > 0);
+    smallBlind = nextSeat(button, seat => stacks[seat] > 0);
+    bigBlind = nextSeat(smallBlind, seat => stacks[seat] > 0);
   }
-  button = (button + 1) % 4;
   hand++;
   deck = shuffleDeck();
   holes = seats.map(() => []);
   for (let round = 0; round < 2; round++) {
     for (let offset = 1; offset <= seats.length; offset++) {
-      holes[(button + offset) % seats.length].push(deck.pop());
+      const seat = (button + offset) % seats.length;
+      if (funded.includes(seat)) holes[seat].push(deck.pop());
     }
   }
   board = [];
   street = 0;
   bets = [0, 0, 0, 0];
   committed = [0, 0, 0, 0];
-  folded = [false, false, false, false];
+  folded = seats.map(seat => !funded.includes(seat));
   minimum = 2;
   finished = false;
   revealed = false;
   history = [];
-  const small = (button + 1) % 4;
-  const big = (button + 2) % 4;
-  pay(small, 1);
-  pay(big, 2);
-  log('庄家 ' + names[button] + '，小盲 ' + names[small] + '，大盲 ' + names[big] + '。');
+  pay(smallBlind, 1);
+  pay(bigBlind, 2);
+  log('庄家 ' + names[button] + '，小盲 ' + names[smallBlind] + '，大盲 ' + names[bigBlind] + '。');
   pending = new Set(seats.filter(canAct));
   acted = new Set();
-  turn = nextSeat(big, canAct);
+  if (!pending.size || (pending.size === 1 && toCall([...pending][0]) === 0)) {
+    runOut();
+    return;
+  }
+  turn = nextSeat(bigBlind, canAct);
 
 }
 function currentBet() { return Math.max(...bets); }
 function toCall(seat) { return Math.min(stacks[seat], currentBet() - bets[seat]); }
 function canRaise(seat) {
-  return !acted.has(seat) && stacks[seat] + bets[seat] > currentBet()
+  return !finished && seat === turn && canAct(seat) && !acted.has(seat) && stacks[seat] + bets[seat] > currentBet()
     && seats.some(other => other !== seat && canAct(other));
 }
 function act(seat, action, target) {
+  if (finished || seat !== turn || !canAct(seat) || !['raise', 'fold', 'call'].includes(action)) return false;
   const name = names[seat];
   if (action === 'raise') {
     const previous = currentBet();
@@ -190,6 +205,14 @@ function settle(winners, show, hands) {
   finished = true;
   revealed = show;
   message = names.filter((_, seat) => payouts[seat] > 0).join('、') + ' 获得筹码，本手底池 ' + total;
+  const remaining = fundedSeats();
+  if (remaining.length === 1 && remaining[0] === 0) {
+    matchResult = 'won';
+    message = '你赢得了整场比赛！';
+  } else if (stacks[0] === 0) {
+    matchResult = 'lost';
+    message = '你的筹码已耗尽，本场比赛结束。';
+  }
 }
 
 return {
@@ -200,8 +223,8 @@ return {
   toCall,
   currentBet,
   getState() {
-    return { stacks, button, smallBlind: (button + 1) % seats.length,
-      bigBlind: (button + 2) % seats.length, hand, board, holes, street, bets, committed, folded,
+    return { stacks, button, smallBlind, bigBlind, matchResult,
+      hand, board, holes, street, bets, committed, folded,
       turn, minimum, finished, revealed, message, history };
   },
   viewFor(seat) {
