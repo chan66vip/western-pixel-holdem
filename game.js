@@ -66,16 +66,13 @@ function render() {
     return badge;
   }
   const { toCall, currentBet, canRaise } = engine;
-  el('handTypes').replaceChildren(...seats.map(seat => {
-    const item = document.createElement('li');
-    if (folded[seat]) item.className = 'hand-folded';
-    const name = document.createElement('b');
-    name.textContent = seat === 0 ? '玩家' : names[seat];
-    const type = document.createElement('span');
-    type.textContent = seat === 0 ? currentHandType(holes[0], board) : '牌型已隐藏';
-    item.append(name, type);
-    return item;
-  }));
+  const ownType = document.createElement('li');
+  const ownName = document.createElement('b');
+  ownName.textContent = '玩家';
+  const ownLabel = document.createElement('span');
+  ownLabel.textContent = currentHandType(holes[0], board);
+  ownType.append(ownName, ownLabel);
+  el('handTypes').replaceChildren(ownType);
   el('opponents').replaceChildren(...seats.slice(1).map(seat => {
     const area = document.createElement('div');
     area.className = 'opponent' + (folded[seat] ? ' folded' : '') + (!finished && turn === seat ? ' active' : '');
@@ -90,6 +87,12 @@ function render() {
     info.textContent = !holes[seat].length || (finished && stacks[seat] === 0) ? '已淘汰' :
       folded[seat] ? '已弃牌' : '筹码 ' + stacks[seat] + (stacks[seat] === 0 ? ' · 全下' : '');
     area.append(title, cards, info);
+    if (finished && revealed && !folded[seat] && holes[seat].length === 2) {
+      const result = document.createElement('span');
+      result.className = 'showdown-type';
+      result.textContent = currentHandType(holes[seat], board);
+      area.append(result);
+    }
     return area;
   }));
   el('playerStack').textContent = '筹码 ' + stacks[0] + (button === 0 ? ' · D' : '');
