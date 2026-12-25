@@ -27,6 +27,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #ffdf94; outline-
 }
 #scene, #scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #scene canvas { image-rendering: pixelated; display: block; }
+#scene .scene-light { pointer-events: none; animation: lamp-glow 4s ease-in-out infinite alternate; }
+@keyframes lamp-glow { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #scene .scene-light { animation: none; opacity: .7; }
+}
 .opponent {
   position: absolute; transform: translateX(-50%); text-align: center;
   color: #f3d99e; background: #2b1b13e8; border: 2px solid #9a6a38;
