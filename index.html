@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>德州牌桌</title>
+  <meta name="theme-color" content="#291b13">
+  <link rel="stylesheet" href="./pixel.css">
+</head>
+<body>
+  <main>
+    <header><div><small>德州扑克 · 四人桌</small><h1>德州牌桌</h1></div>
+      <div class="header-actions"><button id="soundToggle" type="button" aria-pressed="true">音效 开</button><button id="reset">重新开局</button></div>
+    </header>
+    <aside class="history-panel" aria-label="玩家牌型">
+      <h2>玩家牌型</h2>
+      <div class="history-scroll"><ol id="handTypes" aria-live="polite"></ol></div>
+    </aside>
+    <section class="table">
+      <div id="scene" role="img" aria-label="西部酒馆像素牌桌，三位牌友围桌而坐"></div>
+      <div id="actionEffects" aria-hidden="true"></div>
+      <div id="opponents" class="opponents"></div>
+      <div class="center"><small id="street"></small><div id="board" class="cards"></div><div class="pot" id="pot"></div></div>
+      <div id="playerCards" class="cards"></div>
+      <div class="seat"><span class="avatar">你</span><div><b id="playerName">玩家</b><div id="playerStack"></div></div></div>
+    </section>
+    <section class="controls">
+      <p id="status" aria-live="polite"></p>
+      <div class="actions"><button id="fold">弃牌</button><button id="call">跟注</button><button id="raise">加注</button><button id="next" hidden>下一手</button></div>
+      <div id="amountLabel" class="amount-control">
+        <label for="amount">加注到</label>
+        <button id="lessAmount" type="button" aria-label="减少加注">−</button>
+        <input id="amount" type="number" inputmode="numeric" min="4" step="1">
+        <button id="moreAmount" type="button" aria-label="增加加注">＋</button>
+        <div class="raise-presets" aria-label="快捷加注">
+          <button type="button" data-preset="min">最小</button>
+          <button type="button" data-preset="half">半池</button>
+          <button type="button" data-preset="pot">满池</button>
+        </div>
+      </div>
+    </section>
+    <footer>虚拟筹码 · 无限注德州扑克</footer>
+  </main>
+  <script>
+    window.addEventListener('error', event => {
+      const scene = document.getElementById('scene');
+      if (scene && event.message) scene.dataset.warning = event.message;
+    });
+    window.addEventListener('unhandledrejection', event => {
+      const scene = document.getElementById('scene');
+      if (scene) scene.dataset.warning = String(event.reason);
+    });
+  </script>
+  <script src="./solver.js"></script>
+  <script src="./deck.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./ai.js"></script>
+  <script src="./sound.js"></script>
+  <script src="./game.js"></script>
+  <script src="./pixel-scene.js"></script>
+</body>
+</html>
