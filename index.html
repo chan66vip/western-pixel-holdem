@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>德州牌桌</title>
   <meta name="theme-color" content="#291b13">
-  <link rel="stylesheet" href="./pixel.css?v=4">
+  <link rel="stylesheet" href="./pixel.css?v=5">
 </head>
 <body>
   <main>
@@ -26,6 +26,7 @@
     </section>
     <section class="controls">
       <p id="status" aria-live="polite"></p>
+      <section id="handResult" class="hand-result" aria-label="本手结算" hidden></section>
       <div class="actions"><button id="fold">弃牌</button><button id="call">跟注</button><button id="raise">加注</button><button id="next" hidden>下一手</button></div>
       <div id="amountLabel" class="amount-control">
         <label for="amount">加注到</label>
@@ -53,10 +54,10 @@
   </script>
   <script src="./solver.js"></script>
   <script src="./deck.js"></script>
-  <script src="./engine.js"></script>
+  <script src="./engine.js?v=5"></script>
   <script src="./ai.js"></script>
   <script src="./sound.js"></script>
-  <script src="./game.js?v=4"></script>
+  <script src="./game.js?v=5"></script>
   <script src="./pixel-scene.js"></script>
 </body>
 </html>

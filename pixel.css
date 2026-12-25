@@ -201,6 +201,12 @@ header, footer { grid-column: 1 / -1; }
   .history-panel { height: auto; }
 }
 .header-actions, .raise-presets { display: flex; align-items: center; gap: 8px; }
+[hidden] { display: none !important; }
+.hand-result {
+  flex-basis: 100%; padding: 8px 10px; border: 1px solid #95683b;
+  background: #291b13; color: #efd09a; line-height: 1.5;
+}
+.hand-result strong { display: block; color: #ffdc98; }
 #soundToggle[aria-pressed="false"] { opacity: .65; }
 #raise { background: #85452b; border-color: #d99761; color: #fff0cf; }
 .amount-control { flex-wrap: wrap; }

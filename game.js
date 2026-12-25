@@ -36,6 +36,29 @@ function showAction(seat, action, target, state) {
 function actionSnapshot(state) {
   return { bets: [...state.bets], stacks: [...state.stacks] };
 }
+function renderResult(result, finished) {
+  const panel = el('handResult');
+  panel.hidden = !finished || !result;
+  panel.replaceChildren();
+  if (panel.hidden) return;
+  const summary = document.createElement('strong');
+  const net = result.net[0];
+  summary.textContent = '本手结算 · 你的筹码 ' + (net > 0 ? '+' : '') + net;
+  panel.append(summary);
+  result.pots.forEach((pot, index) => {
+    const row = document.createElement('div');
+    const winners = pot.winners.map(winner => names[winner.seat] +
+      (winner.hand ? '（' + (handTypeNames[winner.hand] || winner.hand) + '）' : '')).join('、');
+    row.textContent = (index === 0 ? '主池' : '边池 ' + index) + ' ' + pot.amount + ' · ' + winners + ' 获胜';
+    panel.append(row);
+  });
+  result.refunds.forEach((amount, seat) => {
+    if (!amount) return;
+    const row = document.createElement('div');
+    row.textContent = names[seat] + ' 收回未被跟注的 ' + amount + ' 筹码';
+    panel.append(row);
+  });
+}
 function cardElement(card, kind = '') {
   const node = document.createElement('div');
   node.className = 'card ' + kind;
@@ -50,11 +73,11 @@ function cardElement(card, kind = '') {
   return node;
 }
 function render() {
-  const { stacks, button, smallBlind, bigBlind, matchResult, hand, board, holes, street, bets, committed, folded,
+  const { stacks, button, smallBlind, bigBlind, matchResult, result, hand, board, holes, street, bets, committed, folded,
     turn, minimum, finished, revealed, message } = engine.getState();
   if (hand !== lastHand) { lastBoardCount = 0; lastFinished = false; }
   if (board.length > lastBoardCount) playSfx('reveal');
-  if (finished && !lastFinished) playSfx('win');
+  if (finished && !lastFinished && result && result.net[0] > 0) playSfx('win');
   lastBoardCount = board.length;
   lastHand = hand;
   lastFinished = finished;
@@ -101,7 +124,9 @@ function render() {
   el('playerCards').replaceChildren(...holes[0].map(card => cardElement(card)));
   el('board').replaceChildren(...Array.from({ length: 5 }, (_, i) => cardElement(board[i], board[i] ? '' : 'empty')));
   el('street').textContent = '第 ' + hand + ' 手 · ' + streetNames[street];
-  el('pot').textContent = '底池 ' + (finished ? 0 : committed.reduce((sum, value) => sum + value, 0));
+  el('pot').textContent = finished && result ? '已结算 ' + result.total :
+    '底池 ' + committed.reduce((sum, value) => sum + value, 0);
+  renderResult(result, finished);
   const call = toCall(0);
   el('status').textContent = finished ? message : busy ? '牌友行动中…' : (call ? '轮到你，需补 ' + call : '轮到你行动');
   for (const id of ['fold', 'call', 'raise']) el(id).hidden = finished;

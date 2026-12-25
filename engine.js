@@ -29,7 +29,7 @@ const seats = [0, 1, 2, 3];
 function createEngine() {
 let stacks, button, hand, deck, board, holes, street, bets, committed;
 let folded, pending, acted, turn, minimum, finished, revealed, message, history;
-let smallBlind, bigBlind, matchResult;
+let smallBlind, bigBlind, matchResult, result, startingStacks;
 function log(text) { history.push(text); }
 function reset() {
   randomizeTableNames();
@@ -70,6 +70,8 @@ function startHand() {
     bigBlind = nextSeat(smallBlind, seat => stacks[seat] > 0);
   }
   hand++;
+  result = null;
+  startingStacks = [...stacks];
   deck = shuffleDeck();
   holes = seats.map(() => []);
   for (let round = 0; round < 2; round++) {
@@ -91,7 +93,7 @@ function startHand() {
   pay(bigBlind, 2);
   log('庄家 ' + names[button] + '，小盲 ' + names[smallBlind] + '，大盲 ' + names[bigBlind] + '。');
   pending = new Set(seats.filter(canAct));
-  acted = new Set();
+  acted = new Map();
   if (!pending.size || (pending.size === 1 && toCall([...pending][0]) === 0)) {
     runOut();
     return;
@@ -102,7 +104,8 @@ function startHand() {
 function currentBet() { return Math.max(...bets); }
 function toCall(seat) { return Math.min(stacks[seat], currentBet() - bets[seat]); }
 function canRaise(seat) {
-  return !finished && seat === turn && canAct(seat) && !acted.has(seat) && stacks[seat] + bets[seat] > currentBet()
+  const reopened = !acted.has(seat) || currentBet() - acted.get(seat) >= minimum;
+  return !finished && seat === turn && canAct(seat) && reopened && stacks[seat] + bets[seat] > currentBet()
     && seats.some(other => other !== seat && canAct(other));
 }
 function act(seat, action, target) {
@@ -131,7 +134,7 @@ function act(seat, action, target) {
     log(name + (call ? '跟注 ' + call : '过牌') + '。');
   }
   pending.delete(seat);
-  acted.add(seat);
+  acted.set(seat, currentBet());
   if (liveSeats().length === 1) {
     settle([liveSeats()[0]], false);
     return true;
@@ -155,7 +158,7 @@ function closeStreet() {
   const able = seats.filter(canAct);
   if (able.length <= 1) { runOut(); return; }
   pending = new Set(able);
-  acted = new Set();
+  acted = new Map();
   turn = nextSeat(button, canAct);
 }
 function runOut() {
@@ -176,6 +179,9 @@ function showdown() {
 function settle(winners, show, hands) {
   const total = committed.reduce((sum, value) => sum + value, 0);
   const payouts = [0, 0, 0, 0];
+  const awards = [0, 0, 0, 0];
+  const refunds = [0, 0, 0, 0];
+  const pots = [];
   const levels = [...new Set(committed.filter(Boolean))].sort((a, b) => a - b);
   let previous = 0;
   for (const level of levels) {
@@ -185,6 +191,7 @@ function settle(winners, show, hands) {
     const eligible = contributors.filter(seat => !folded[seat]);
     if (contributors.length === 1) {
       payouts[contributors[0]] += amount;
+      refunds[contributors[0]] += amount;
       continue;
     }
     let winnersForPot = eligible;
@@ -194,8 +201,12 @@ function settle(winners, show, hands) {
     }
     if (!winnersForPot.length) winnersForPot = winners;
     const ordered = [...winnersForPot].sort((a, b) => ((a - button + 3) % 4) - ((b - button + 3) % 4));
+    pots.push({ amount, winners: ordered.map(seat => ({ seat,
+      hand: show ? Hand.solve([...holes[seat], ...board]).name : null })) });
     ordered.forEach((seat, index) => {
-      payouts[seat] += Math.floor(amount / ordered.length) + (index < amount % ordered.length ? 1 : 0);
+      const share = Math.floor(amount / ordered.length) + (index < amount % ordered.length ? 1 : 0);
+      payouts[seat] += share;
+      awards[seat] += share;
     });
   }
   payouts.forEach((amount, seat) => {
@@ -204,7 +215,8 @@ function settle(winners, show, hands) {
   });
   finished = true;
   revealed = show;
-  message = names.filter((_, seat) => payouts[seat] > 0).join('、') + ' 获得筹码，本手底池 ' + total;
+  result = { total, pots, awards, refunds, net: stacks.map((stack, seat) => stack - startingStacks[seat]) };
+  message = names.filter((_, seat) => awards[seat] > 0).join('、') + ' 赢得底池，本手投入共 ' + total;
   const remaining = fundedSeats();
   if (remaining.length === 1 && remaining[0] === 0) {
     matchResult = 'won';
@@ -223,7 +235,7 @@ return {
   toCall,
   currentBet,
   getState() {
-    return { stacks, button, smallBlind, bigBlind, matchResult,
+    return { stacks, button, smallBlind, bigBlind, matchResult, result,
       hand, board, holes, street, bets, committed, folded,
       turn, minimum, finished, revealed, message, history };
   },
