@@ -72,7 +72,7 @@ function render() {
     const name = document.createElement('b');
     name.textContent = seat === 0 ? '玩家' : names[seat];
     const type = document.createElement('span');
-    type.textContent = currentHandType(holes[seat], board);
+    type.textContent = seat === 0 ? currentHandType(holes[0], board) : '牌型已隐藏';
     item.append(name, type);
     return item;
   }));
