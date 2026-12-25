@@ -101,7 +101,12 @@ function startHand() {
   turn = nextSeat(bigBlind, canAct);
 
 }
-function currentBet() { return Math.max(...bets); }
+function currentBet() {
+  const posted = Math.max(...bets);
+  const able = seats.filter(canAct);
+  // A short big blind still sets the preflop bring-in while betting is possible.
+  return street === 0 && able.length > 1 ? Math.max(2, posted) : posted;
+}
 function toCall(seat) { return Math.min(stacks[seat], currentBet() - bets[seat]); }
 function canRaise(seat) {
   const reopened = !acted.has(seat) || currentBet() - acted.get(seat) >= minimum;
@@ -140,7 +145,8 @@ function act(seat, action, target) {
     return true;
   }
   pending = new Set([...pending].filter(canAct));
-  if (pending.size === 0) {
+  if (pending.size === 0 || (pending.size === 1 && seats.filter(canAct).length === 1 &&
+      toCall([...pending][0]) === 0)) {
     closeStreet();
   } else {
     turn = nextSeat(seat, candidate => pending.has(candidate));

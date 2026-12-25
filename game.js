@@ -15,16 +15,17 @@ function currentHandType(cards, board) {
   return handTypeNames[hand.name] || hand.name;
 }
 function showAction(seat, action, target, state) {
+  window.dispatchEvent(new CustomEvent('scene-action', { detail: { seat, action, target } }));
   const effects = el('actionEffects');
   const previous = effects.querySelector('[data-seat="' + seat + '"]');
   if (previous) previous.remove();
   const bubble = document.createElement('div');
   bubble.className = 'action-bubble';
   bubble.dataset.seat = seat;
-  const call = Math.max(...state.bets) - state.bets[seat];
+  const call = state.current - state.bets[seat];
   playSfx(action === 'fold' ? 'fold' : action === 'raise' ? 'raise' : call ? 'call' : 'check');
   let text = action === 'fold' ? '弃牌' : action === 'raise' ?
-    (Math.max(...state.bets) ? '加注到 ' : '下注 ') + target :
+    (state.current ? '加注到 ' : '下注 ') + target :
     call ? '跟注 ' + Math.min(call, state.stacks[seat]) : '过牌';
   if (action !== 'fold' && state.stacks[seat] > 0 &&
       ((action === 'raise' && target === state.bets[seat] + state.stacks[seat]) ||
@@ -34,7 +35,7 @@ function showAction(seat, action, target, state) {
   setTimeout(() => bubble.remove(), 1050);
 }
 function actionSnapshot(state) {
-  return { bets: [...state.bets], stacks: [...state.stacks] };
+  return { bets: [...state.bets], stacks: [...state.stacks], current: engine.currentBet() };
 }
 function renderResult(result, finished) {
   const panel = el('handResult');
@@ -148,6 +149,10 @@ function render() {
     preset.disabled = busy || !canRaise(0);
   }
   window.dispatchEvent(new CustomEvent('table-cards', { detail: { board: [...board], player: [...holes[0]] } }));
+  window.dispatchEvent(new CustomEvent('scene-state', { detail: {
+    bets: [...bets], folded: [...folded], present: holes.map((cards, seat) =>
+      cards.length > 0 && !(finished && stacks[seat] === 0))
+  } }));
 }
 
 async function advance() {

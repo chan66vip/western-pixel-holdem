@@ -34,6 +34,12 @@
       const e=2*err; if(e>=dy){err+=dy;x+=sx;} if(e<=dx){err+=dx;y+=sy;}
     }
   }
+  let state = { bets: [0,0,0,0], present: [true,true,true,true], folded: [false,false,false,false] };
+  let gesture = null, animation = 0, signature = '';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function drawScene() {
+  seed = 912;
+  const motion = gesture ? Math.round(Math.sin(gesture.progress * Math.PI) * 7) : 0;
   // Timber walls and floor
   rect(0,0,640,360,'#241711');
   for(let y=0;y<203;y+=12) {
@@ -183,9 +189,14 @@
     P([[50,57],[59,61],[66,81],[61,86],[55,71]],light);
     P([[28,54],[37,63],[47,54],[50,60],[40,74],[30,66]],'#d1b991');
     P([[34,63],[39,64],[42,77],[37,84],[35,72]],variant?'#873d32':'#b18a4b');
-    if(variant) {
+    if(variant === 1) {
       P([[23,60],[29,58],[33,98],[26,99]],'#39291e');
       P([[49,58],[54,61],[51,99],[45,99]],'#39291e');
+    } else if (variant === 2) {
+      P([[24,57],[31,57],[38,75],[32,98],[22,96]],'#412b24');
+      P([[47,57],[53,61],[55,96],[43,98],[40,75]],'#412b24');
+      line(x+28,y+64,x+35,y+78,'#bc8460');
+      line(x+50,y+64,x+43,y+78,'#bc8460');
     } else {
       line(x+24,y+60,x+30,y+98,'#bd9058');
       line(x+53,y+61,x+47,y+98,'#bd9058');
@@ -200,7 +211,11 @@
     R(29,34,7,2,'#503021');R(41,34,7,2,'#503021');
     R(31,36,3,2,'#2b211c');R(42,36,3,2,'#2b211c');
     R(37,36,3,6,'#b57750');R(34,42,10,2,'#493025');
-    if(variant) { R(29,43,17,4,'#57372a');R(33,47,10,3,'#704431'); }
+    if(variant === 1) { R(29,43,17,3,'#57372a');R(35,46,6,1,'#663d2e'); }
+    else if (variant === 2) {
+      P([[28,41],[35,43],[43,43],[49,40],[46,48],[38,52],[31,48]],'#705445');
+      R(32,44,3,3,'#a18468');R(38,47,4,2,'#a18468');
+    }
     else R(35,45,7,1,'#663d2e');
     if (!variant) {
       // The middle player has swept-back hair and a waistcoat.
@@ -223,9 +238,24 @@
       }
     }
   }
-  patron(165,99,'#71503a','#956a47','#94683d','#b77c53',1);
-  patron(320,78,'#465b61','#668087','#63513a','#be825b',0);
-  patron(476,99,'#6b3930','#945346','#52402d','#a76d4e',2);
+  function emptyChair(cx, y) {
+    rect(cx-32,y,64,52,'#332116');rect(cx-28,y+4,56,40,'#805333');
+    rect(cx-24,y+8,48,32,'#533522');
+    for(let x=cx-20;x<cx+24;x+=10) rect(x,y+9,3,30,'#9a693e');
+    rect(cx-34,y+44,68,6,'#a16e40');
+  }
+  const patrons = [
+    [1,165,99,'#71503a','#956a47','#94683d','#b77c53',1],
+    [2,320,78,'#465b61','#668087','#63513a','#be825b',0],
+    [3,476,99,'#6b3930','#945346','#52402d','#a76d4e',2]
+  ];
+  for(const [seat,x,y,coat,light,hat,skin,variant] of patrons) {
+    if (!state.present[seat]) emptyChair(x,y+46);
+    else {
+      const lean = gesture && gesture.seat === seat ? (gesture.action === 'fold' ? motion : -Math.floor(motion/3)) : 0;
+      patron(x,y+lean,coat,light,hat,skin,variant);
+    }
+  }
   // Table rim, felt and chips
   ellipse(320,267,245,66,'#241710');
   ellipse(320,261,243,65,'#4a2a19');
@@ -249,8 +279,16 @@
       ellipse(x,yy-3,4,1,color);
     }
   }
-  for(const [x,y] of [[158,223],[319,206],[483,223],[224,280]]) {
-    chips(x,y,4,'#923d32');chips(x+13,y+2,2,'#d2a45a');
+  const chipPositions = [[224,280],[158,223],[319,206],[483,223]];
+  for(const [seat,[baseX,baseY]] of chipPositions.entries()) {
+    const bet = state.bets[seat];
+    if (!bet || state.folded[seat]) continue;
+    const moving = gesture && gesture.seat === seat && ['call','raise'].includes(gesture.action);
+    const offset = moving ? Math.round((1-gesture.progress)*8) : 0;
+    const x=baseX, y=baseY+(seat===0 ? -offset : offset);
+    const count=Math.min(5, Math.max(1, Math.ceil(Math.log2(bet+1))));
+    chips(x,y,count,bet >= 10 ? '#923d32' : '#486c78');
+    if(bet >= 4) chips(x+13,y+2,Math.min(4,Math.floor(bet/4)),'#d2a45a');
   }
   // Hands resting at the rail
   function hand(x,y,skin,cuff) {
@@ -258,9 +296,15 @@
     poly([[x-9,y-3],[x-3,y-4],[x+5,y-2],[x+11,y+1],[x+9,y+2],[x,y+1],[x-7,y+2]],skin);
     line(x+2,y-1,x+8,y+1,'#855038');rect(x-13,y-4,5,7,cuff);
   }
-  hand(150,207,'#b77c53','#71503a');hand(179,207,'#b77c53','#71503a');
-  hand(305,193,'#be825b','#668087');hand(334,193,'#be825b','#668087');
-  hand(461,207,'#a76d4e','#945346');hand(490,207,'#a76d4e','#945346');
+  function seatedHands(seat, x, y, skin, cuff) {
+    if (!state.present[seat] || state.folded[seat]) return;
+    const active = gesture && gesture.seat === seat;
+    const reach = active ? (gesture.action === 'fold' ? -motion : motion) : 0;
+    hand(x,y+reach,skin,cuff);hand(x+29,y+Math.floor(reach/2),skin,cuff);
+  }
+  seatedHands(1,150,207,'#b77c53','#71503a');
+  seatedHands(2,305,193,'#be825b','#668087');
+  seatedHands(3,461,207,'#a76d4e','#945346');
   // Foreground shoulder frames
   poly([[0,230],[17,220],[38,220],[54,229],[69,251],[87,281],[106,329],[114,360],[0,360]],'#2b211b');
   poly([[0,237],[20,225],[40,226],[54,239],[66,264],[82,289],[96,334],[101,360],[0,360]],'#654a35');
@@ -279,6 +323,36 @@
   for(let i=0;i<4;i++) {
     rect(0,i,640,1,['#2d1c15','#3d291c','#533722','#68462c'][i]);
   }
+  }
+  function updateState(next) {
+    const key = JSON.stringify(next);
+    if (key === signature) return;
+    state = next; signature = key; drawScene();
+  }
+  window.addEventListener('scene-state', event => updateState(event.detail));
+  window.addEventListener('scene-action', event => {
+    cancelAnimationFrame(animation);
+    if (reducedMotion.matches) { gesture = null; drawScene(); return; }
+    const { seat, action } = event.detail;
+    const start = performance.now();
+    let lastFrame = -1;
+    function frame(now) {
+      const progress = Math.min(1, (now-start)/650);
+      const step = Math.floor(progress*7);
+      if (step !== lastFrame) {
+        lastFrame = step;
+        gesture = progress < 1 ? { seat, action, progress } : null;
+        drawScene();
+      }
+      if (progress < 1) animation = requestAnimationFrame(frame);
+    }
+    animation = requestAnimationFrame(frame);
+  });
+  if (typeof engine !== 'undefined') {
+    const initial = engine.getState();
+    updateState({ bets: [...initial.bets], folded: [...initial.folded],
+      present: initial.holes.map((cards, seat) => cards.length > 0 && !(initial.finished && initial.stacks[seat] === 0)) });
+  } else drawScene();
   // A separate, lightweight light layer keeps the scene sharp on phones.
   const light = document.createElement('canvas');
   light.width=640; light.height=360; light.className='scene-light';

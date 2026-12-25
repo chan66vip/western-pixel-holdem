@@ -230,4 +230,13 @@ header, footer { grid-column: 1 / -1; }
   .raise-presets button { min-width: 44px; padding: 6px; font-size: 13px; }
   .actions button { min-height: 54px; font-size: 17px; }
   .actions #raise { flex: 1.5; font-size: 19px; }
+  .opponent {
+    max-width: 23%; white-space: normal; overflow-wrap: anywhere;
+    font-size: clamp(9px, 2.5vw, 14px); line-height: 1.15;
+  }
+  .opponent b { display: block; }
+  .opponent:nth-child(1), .opponent:nth-child(3) { top: 17%; }
+  .opponent:nth-child(2) { top: 9%; }
+  .opponent .blind-badge { white-space: nowrap; }
+  .showdown-type { font-size: 10px; padding: 2px 3px; }
 }
